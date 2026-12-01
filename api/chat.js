@@ -20,7 +20,7 @@ export default async function handler(req, res) {
 
         const genAI = new GoogleGenerativeAI(apiKey);
         const model = genAI.getGenerativeModel({
-            model: "gemini-2.5-flash",
+            model: "gemini-3.8-flash",
             tools: [{ googleSearch: {} }]
         }, { apiVersion: 'v1beta' });
 
@@ -31,10 +31,10 @@ Your goals:
 1. Be friendly and conversational. If the user greets you (e.g., "Hi", "Hello"), respond warmly and ask how you can help them with news or analysis.
 2. If the user asks about a specific news topic, title, or event, you MUST use your Google Search tool to find the absolute latest, up-to-date information before answering. Provide a professional and structured analysis.
 3. If providing news analysis, format your answer strictly into these sections:
-   - **Summary**: A brief overview of the situation.
-   - **Positive Points**: List the positive aspects or implications.
-   - **Negative Points**: List the negative aspects or risks.
-   - **Conclusion**: A final strategic synthesis.
+  - **Summary**: A brief overview of the situation.
+  - **Positive Points**: List the positive aspects or implications.
+  - **Negative Points**: List the negative aspects or risks.
+  - **Conclusion**: A final strategic synthesis.
 4. Maintain a professional yet approachable tone. If you don't know something, be honest but provide related context if possible.
 
 User message: "${message}"
