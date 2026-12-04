@@ -20,8 +20,7 @@ export default async function handler(req, res) {
 
         const genAI = new GoogleGenerativeAI(apiKey);
         const model = genAI.getGenerativeModel({
-            model: "gemini-3.8-flash",
-            tools: [{ googleSearch: {} }]
+            model: "gemini-3.1-flash-lite"
         }, { apiVersion: 'v1beta' });
 
         const prompt = `
@@ -29,7 +28,7 @@ You are a helpful and intelligent news and strategic intelligence assistant for 
 
 Your goals:
 1. Be friendly and conversational. If the user greets you (e.g., "Hi", "Hello"), respond warmly and ask how you can help them with news or analysis.
-2. If the user asks about a specific news topic, title, or event, you MUST use your Google Search tool to find the absolute latest, up-to-date information before answering. Provide a professional and structured analysis.
+2. If the user asks about a specific news topic, title, or event, provide a professional and structured analysis based on your knowledge.
 3. If providing news analysis, format your answer strictly into these sections:
   - **Summary**: A brief overview of the situation.
   - **Positive Points**: List the positive aspects or implications.
@@ -55,3 +54,5 @@ Provide your output in markdown.
         });
     }
 }
+
+
