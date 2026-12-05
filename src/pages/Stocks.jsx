@@ -29,52 +29,68 @@ const Stocks = () => {
             const allFeeds = isHindi ? HI_CATEGORY_FEEDS : EN_CATEGORY_FEEDS;
             const feeds = allFeeds['Stocks'] || [];
 
-            // Abort slow proxies after 4 seconds
-            const withTimeout = (promise, ms = 4000) =>
-                Promise.race([
-                    promise,
-                    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))
-                ]);
-
-            // parseXML is now imported from feeds.js
-
-            const getShuffledProxies = () => {
-                const PROXY_STRATEGIES = [
-                    async (u) => {
-                        const res = await withTimeout(fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(u)}`));
-                        const json = await res.json();
-                        return json.status === 'ok' && json.items?.length > 0 ? { items: json.items, isJson: true } : null;
-                    },
-                    async (u) => {
-                        const res = await withTimeout(fetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, { cache: 'no-store' }));
-                        const xml = await res.text();
-                        const items = parseXML(xml);
-                        return items.length > 0 ? { items, isJson: false } : null;
-                    },
-                    async (u) => {
-                        const res = await withTimeout(fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(u)}&t=${Date.now()}`, { cache: 'no-store' }));
-                        const json = await res.json();
-                        const items = parseXML(json.contents || '');
-                        return items.length > 0 ? { items, isJson: false } : null;
-                    },
-                    async (u) => {
-                        const res = await withTimeout(fetch(`https://corsproxy.io/?${encodeURIComponent(u)}`, { cache: 'no-store' }));
-                        const xml = await res.text();
-                        const items = parseXML(xml);
-                        return items.length > 0 ? { items, isJson: false } : null;
-                    }
-                ];
-                return [...PROXY_STRATEGIES].sort(() => Math.random() - 0.5);
+            // Abort slow requests cleanly so they don't clog browser connections
+            const fetchWithTimeout = async (url, options = {}, ms = 4500) => {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), ms);
+                try {
+                    return await fetch(url, { ...options, signal: controller.signal });
+                } finally {
+                    clearTimeout(timer);
+                }
             };
 
+            const fetchViaLocalProxy = async (u) => {
+                const res = await fetchWithTimeout(`/api/rss?url=${encodeURIComponent(u)}`, { cache: 'no-store' }, 5000);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const xml = await res.text();
+                const items = parseXML(xml);
+                if (items.length === 0) throw new Error('Empty RSS');
+                return { items, isJson: false };
+            };
+
+            const fetchViaPublicProxies = (u) => {
+                const strategies = [
+                    async () => {
+                        const res = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(u)}`);
+                        const json = await res.json();
+                        if (json.status === 'ok' && json.items?.length > 0) return { items: json.items, isJson: true };
+                        throw new Error('rss2json empty');
+                    },
+                    async () => {
+                        const res = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, { cache: 'no-store' });
+                        const items = parseXML(await res.text());
+                        if (items.length > 0) return { items, isJson: false };
+                        throw new Error('codetabs empty');
+                    },
+                    async () => {
+                        const res = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(u)}&t=${Date.now()}`, { cache: 'no-store' });
+                        const json = await res.json();
+                        const items = parseXML(json.contents || '');
+                        if (items.length > 0) return { items, isJson: false };
+                        throw new Error('allorigins empty');
+                    },
+                    async () => {
+                        const res = await fetchWithTimeout(`https://corsproxy.io/?${encodeURIComponent(u)}`, { cache: 'no-store' });
+                        const items = parseXML(await res.text());
+                        if (items.length > 0) return { items, isJson: false };
+                        throw new Error('corsproxy empty');
+                    }
+                ];
+                return Promise.any(strategies.map(fn => fn()));
+            };
 
             // ── Progressive rendering: show articles as each feed finishes ──
             const feedPromises = feeds.map(async (feed) => {
                 let result = null;
-                const shuffled = getShuffledProxies();
-                for (const strategy of shuffled) {
-                    try { result = await strategy(feed.url); if (result) break; }
-                    catch { /* try next proxy */ }
+                try {
+                    result = await fetchViaLocalProxy(feed.url);
+                } catch {
+                    try {
+                        result = await fetchViaPublicProxies(feed.url);
+                    } catch {
+                        return [];
+                    }
                 }
                 if (!result) return [];
 
@@ -113,6 +129,9 @@ const Stocks = () => {
             setLastUpdated(new Date());
         } catch (error) {
             console.error('fetchMarketNews error:', error);
+        } finally {
+            setLoading(false);
+            setSyncing(false);
         }
     }, []);
 
