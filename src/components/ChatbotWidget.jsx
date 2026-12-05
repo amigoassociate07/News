@@ -55,10 +55,10 @@ const ChatbotWidget = () => {
     const toggleChat = () => setIsOpen(!isOpen);
 
     return (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50">
             {/* Chat Window */}
             {isOpen && (
-                <div className="mb-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-[350px] sm:w-[400px] h-[500px] flex flex-col overflow-hidden animate-in slide-in-from-bottom-5">
+                <div className="mb-2 sm:mb-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-[calc(100vw-2rem)] max-w-[400px] sm:w-[400px] h-[min(500px,calc(100vh-3rem))] flex flex-col overflow-hidden animate-in slide-in-from-bottom-5">
                     {/* Header */}
                     <div className="bg-slate-800 p-4 border-b border-slate-700 flex justify-between items-center">
                         <div className="flex items-center gap-2">
